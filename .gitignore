@@ -1,0 +1,30 @@
+# Composer
+vendor/
+composer.lock
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+.DS_Store
+
+# Testing
+.phpunit.result.cache
+coverage/
+phpunit.log
+
+# OS
+Thumbs.db
+.env
+.env.local
+.env.*.local
+
+# Application
+logs/
+tmp/
+temp/
+cache/
+
+development-steps.txt
