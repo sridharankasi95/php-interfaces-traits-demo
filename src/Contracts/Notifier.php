@@ -1,11 +1,9 @@
-<?php
 
+<?php
 namespace App\Contracts;
 
 interface Notifier
 {
-    /**
-     * Send a notification
-     */
-    public function send(string $message, string $recipient): bool;
+    /** @return bool success */
+    public function send(string $to, string $subject, string $message, array $context = []): bool;
 }

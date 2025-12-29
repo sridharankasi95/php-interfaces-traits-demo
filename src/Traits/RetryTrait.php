@@ -1,27 +1,33 @@
-<?php
 
+<?php
 namespace App\Traits;
 
+/**
+ * Simple exponential backoff retry helper for transient failures.
+ */
 trait RetryTrait
 {
     /**
-     * Retry a callable
+     * @param callable $fn the function to execute that may throw
+     * @param int $maxRetries number of retries
+     * @param int $initialDelayMs delay before first retry (ms)
+     * @return mixed result of $fn
      */
-    public function retry(callable $callback, int $attempts = 3, int $delay = 1000): mixed
+    protected function withRetry(callable $fn, int $maxRetries = 3, int $initialDelayMs = 100)
     {
-        $exception = null;
-
-        for ($i = 0; $i < $attempts; $i++) {
+        $attempt = 0;
+        $delay = $initialDelayMs;
+        while (true) {
             try {
-                return $callback();
-            } catch (\Exception $e) {
-                $exception = $e;
-                if ($i < $attempts - 1) {
-                    usleep($delay * 1000);
+                return $fn();
+            } catch (\Throwable $e) {
+                $attempt++;
+                if ($attempt > $maxRetries) {
+                    throw $e;
                 }
+                usleep($delay * 1000);
+                $delay *= 2; // exponential backoff
             }
         }
-
-        throw $exception ?? new \Exception('Max retries exceeded');
     }
 }

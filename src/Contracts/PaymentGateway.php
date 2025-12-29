@@ -1,16 +1,15 @@
-<?php
 
+<?php
 namespace App\Contracts;
 
 interface PaymentGateway
 {
-    /**
-     * Process a payment
-     */
-    public function pay(float $amount): bool;
+    /** @return string transaction ID */
+    public function charge(float $amount, string $currency, array $meta = []): string;
 
-    /**
-     * Refund a payment
-     */
-    public function refund(float $amount): bool;
+    /** @return bool success */
+    public function refund(string $transactionId, float $amount, array $meta = []): bool;
+
+    /** Useful for debugging or audit */
+    public function getLastResponse(): array;
 }

@@ -1,5 +1,5 @@
-<?php
 
+<?php
 namespace App\Services;
 
 use App\Contracts\PaymentGateway;
@@ -11,60 +11,52 @@ class OrderService
 {
     use LoggerTrait;
 
-    private PaymentGateway $paymentGateway;
-    private Notifier $notifier;
+    public function __construct(
+        private PaymentGateway $gateway,
+        private Notifier $notifier
+    ) {}
 
-    public function __construct(PaymentGateway $paymentGateway, Notifier $notifier)
+    public function processOrder(Order $order): string
     {
-        $this->paymentGateway = $paymentGateway;
-        $this->notifier = $notifier;
+        $this->logInfo('Processing order', ['orderId' => $order->id]);
+
+        // Example validation, inventory checks, etc. (omitted)
+        $txnId = $this->gateway->charge($order->amount, $order->currency, ['orderId' => $order->id]);
+        $order->transactionId = $txnId;
+        $order->status = 'paid';
+
+        // Notify customer
+        $this->notifier->send(
+            $order->customerEmail,
+            'Your order was paid',
+            "Order #{$order->id} was successfully charged. Transaction: $txnId",
+            ['orderId' => $order->id]
+        );
+
+        $this->logInfo('Order processed', ['orderId' => $order->id, 'transactionId' => $txnId]);
+        return $txnId;
     }
 
-    public function processOrder(Order $order): bool
+    public function refundOrder(Order $order, float $amount): bool
     {
-        try {
-            $this->log("Processing order {$order->getId()}");
+        $this->logInfo('Refunding order', ['orderId' => $order->id, 'amount' => $amount]);
 
-            if (!$this->paymentGateway->pay($order->getAmount())) {
-                throw new \Exception("Payment failed for order {$order->getId()}");
-            }
-
-            $order->setStatus('paid');
-            $this->log("Order {$order->getId()} has been paid");
-
-            $this->notifier->send(
-                "Your order has been processed successfully!",
-                "customer@example.com"
-            );
-
-            return true;
-        } catch (\Exception $e) {
-            $this->log("Error processing order: " . $e->getMessage());
-            return false;
+        if (!$order->transactionId) {
+            throw new \RuntimeException('No transaction to refund for this order');
         }
-    }
 
-    public function refundOrder(Order $order): bool
-    {
-        try {
-            $this->log("Refunding order {$order->getId()}");
-
-            if (!$this->paymentGateway->refund($order->getAmount())) {
-                throw new \Exception("Refund failed for order {$order->getId()}");
-            }
-
-            $order->setStatus('refunded');
-            $this->log("Order {$order->getId()} has been refunded");
-
+        $ok = $this->gateway->refund($order->transactionId, $amount, ['orderId' => $order->id]);
+        if ($ok) {
+            $order->status = 'refunded';
             $this->notifier->send(
-                "Your refund has been processed successfully!",
-                "customer@example.com"
+                $order->customerEmail,
+                'Your order was refunded',
+                "Order #{$order->id} refunded for {$amount} {$order->currency}.",
+                ['orderId' => $order->id]
             );
-
-            return true;
-        } catch (\Exception $e) {
-            $this->log("Error refunding order: " . $e->getMessage());
-            return false;
         }
+
+        return $ok;
     }
 }
+``

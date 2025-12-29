@@ -1,25 +1,32 @@
-<?php
 
-require_once __DIR__ . '/../vendor/autoload.php';
+<?php
+require __DIR__ . '/../vendor/autoload.php';
 
 use App\Domain\Order;
 use App\Gateways\StripeGateway;
+// use App\Gateways\PaypalGateway;
 use App\Notifiers\EmailNotifier;
+// use App\Notifiers\SmsNotifier;
 use App\Services\OrderService;
 
-// Create instances
-$paymentGateway = new StripeGateway();
-$notifier = new EmailNotifier();
-$orderService = new OrderService($paymentGateway, $notifier);
+// Choose implementations (swappable thanks to interfaces)
+$gateway  = new StripeGateway();     // try switching to new PaypalGateway()
+$notifier = new EmailNotifier();     // try switching to new SmsNotifier()
 
-// Create an order
-$order = new Order('ORDER-001', 99.99);
+$orderService = new OrderService($gateway, $notifier);
 
-// Process the order
-echo "=== Processing Order ===" . PHP_EOL;
-$orderService->processOrder($order);
+$order = new Order(
+    id: 12345,
+    amount: 999.00,
+    currency: 'INR',
+    customerEmail: 'customer@example.com',
+    customerPhone: '+91-9876543210'
+);
 
-echo PHP_EOL . "=== Order Status ===" . PHP_EOL;
-echo "Order ID: " . $order->getId() . PHP_EOL;
-echo "Amount: $" . $order->getAmount() . PHP_EOL;
-echo "Status: " . $order->getStatus() . PHP_EOL;
+$txnId = $orderService->processOrder($order);
+echo "Transaction ID: $txnId\n";
+
+sleep(1);
+
+$orderService->refundOrder($order, 499.00);
+echo "Order status: {$order->status}\n";
